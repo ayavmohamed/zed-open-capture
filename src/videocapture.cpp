@@ -1,23 +1,3 @@
-///////////////////////////////////////////////////////////////////////////
-//
-// Copyright (c) 2021, STEREOLABS.
-//
-// All rights reserved.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-//
-///////////////////////////////////////////////////////////////////////////
-
 #include "videocapture.hpp"
 
 #ifdef SENSORS_MOD_AVAILABLE
@@ -278,9 +258,13 @@ void VideoCapture::checkResFps()
 
 bool VideoCapture::initializeVideo( int devId/*=-1*/ )
 {
+    std::cerr << "HI: initializeVideo entered" << std::endl;
+
     reset();
 
     bool opened=false;
+
+    std::cerr << "WHY: reset completed" << std::endl;
 
     if( devId==-1 )
     {
@@ -292,19 +276,35 @@ bool VideoCapture::initializeVideo( int devId/*=-1*/ )
         }
     }
     else
-    {
-        opened = openCamera( static_cast<uint8_t>(devId) );
-    }
+{
+    std::cerr << "Before openCamera, devId = " << (int)devId << std::endl;
+
+    opened = openCamera(static_cast<uint8_t>(devId));
+
+    std::cerr << "After openCamera, opened = " << opened << std::endl;
+}
 
     if(!opened)
     {
         return false;
     }
 
+   std::cerr << "Before startCapture" << std::endl;
+
     mInitialized = startCapture();
 
+    std::cerr << "After startCapture, mInitialized = "
+              << mInitialized << std::endl;
+
     // After STREAMON the sensors ignore register writes and reads return 0 for ~150 ms
-    if( mInitialized && !waitSensorsReady(2000) )
+    std::cerr << "Before waitSensorsReady" << std::endl;
+
+    bool sensorsReady = waitSensorsReady(2000);
+    std::cerr << "After waitSensorsReady, result = "
+                << sensorsReady << std::endl;
+
+    if( mInitialized && !sensorsReady )
+    
     {
         // Chip ID only verified on ZED 2 and ZED 2i: other models must not lose the ability to open
         if( mCameraModel==SL_DEVICE::ZED_2 || mCameraModel==SL_DEVICE::ZED_2i )
@@ -322,7 +322,10 @@ bool VideoCapture::initializeVideo( int devId/*=-1*/ )
         INFO_OUT(mParams.verbose,msg );
     }
 
-    setLEDstatus( true );
+    setLEDstatus(true);
+    std::cerr << "Reached early return" << std::endl;
+    return mInitialized;
+
 
     resetAECAGC();
     resetAutoWhiteBalance();
@@ -496,11 +499,24 @@ bool VideoCapture::openCamera( uint8_t devId )
     }
 
     // ----> Output frame allocation
-    mLastFrame.width = mWidth;
-    mLastFrame.height = mHeight;
-    mLastFrame.channels = mChannels;
-    int bufSize = mLastFrame.width * mLastFrame.height * mLastFrame.channels;
-    mLastFrame.data = new unsigned char[bufSize];
+    // ----> Output frame allocation
+mLastFrame.width = mWidth;
+mLastFrame.height = mHeight;
+mLastFrame.channels = mChannels;
+
+int bufSize = mLastFrame.width * mLastFrame.height * mLastFrame.channels;
+
+std::cout << "Frame allocation size = "
+          << bufSize << std::endl;
+
+std::cout << "Bytes per line = "
+          << fmt.fmt.pix.bytesperline << std::endl;
+
+std::cout << "Image size = "
+          << fmt.fmt.pix.sizeimage << std::endl;
+
+mLastFrame.data = new unsigned char[bufSize];
+// <---- Output frame allocation
     // <---- Output frame allocation
 
     struct v4l2_requestbuffers req;
@@ -525,6 +541,8 @@ bool VideoCapture::openCamera( uint8_t devId )
     // Create buffers
     mBuffers = (UVCBuffer*) calloc(req.count, sizeof(*mBuffers));
 
+    
+
     for(mBufCount = 0; mBufCount < req.count; ++mBufCount)
     {
         struct v4l2_buffer buf;
@@ -546,6 +564,9 @@ bool VideoCapture::openCamera( uint8_t devId )
         }
 
         mBuffers[mBufCount].length = buf.length;
+        
+        std::cout << "V4L2 buffer " << mBufCount
+                  << " length = " << buf.length << std::endl;
 
         mBuffers[mBufCount].start =
                 mmap(nullptr /* start anywhere */,
@@ -837,10 +858,37 @@ void VideoCapture::grabThreadFunc()
             rel_ts *= 1000;
 
             mBufMutex.lock();
-            if (mLastFrame.data != nullptr && mWidth != 0 && mHeight != 0 && mBuffers[mCurrentIndex].start != nullptr)
+
+            if (mLastFrame.data != nullptr &&
+                mWidth != 0 &&
+                mHeight != 0 &&
+                mBuffers[mCurrentIndex].start != nullptr)
             {
+                size_t allocated_size =
+                    static_cast<size_t>(mLastFrame.width) *
+                    mLastFrame.height *
+                    mLastFrame.channels;
+
+                size_t copy_size = mBuffers[mCurrentIndex].length;
+
+                if (copy_size > allocated_size)
+                {
+                    std::cerr << "BUFFER OVERFLOW RISK!" << std::endl;
+                    std::cerr << "Allocated size: " << allocated_size << std::endl;
+                    std::cerr << "Copy size: " << copy_size << std::endl;
+
+                    mBufMutex.unlock();
+                    continue;
+                }
+
                 mLastFrame.frame_id++;
-                memcpy(mLastFrame.data, (unsigned char*) mBuffers[mCurrentIndex].start, mBuffers[mCurrentIndex].length);
+
+                memcpy(
+                    mLastFrame.data,
+                    (unsigned char*) mBuffers[mCurrentIndex].start,
+                    copy_size
+                );
+                
                 mLastFrame.timestamp = mStartTs + rel_ts;
 
                 //                static uint64_t last_ts=0;
@@ -850,7 +898,7 @@ void VideoCapture::grabThreadFunc()
                 //                std::cout << "[Video] Frame FPS: " << 1./dT << std::endl;
 
 #ifdef SENSORS_MOD_AVAILABLE
-                if(mSensReadyToSync)
+                if(mSensReadyToSync && mSyncEnabled && mSensPtr)
                 {
                     mSensReadyToSync = false;
                     mSensPtr->updateTimestampOffset(mLastFrame.timestamp);
@@ -922,6 +970,50 @@ const Frame& VideoCapture::getLastFrame( uint64_t timeout_msec )
     const std::lock_guard<std::mutex> lock(mBufMutex);
     mNewFrame = false;
     return mLastFrame;
+}
+
+bool VideoCapture::getLastFrameCopy(
+    Frame& frame,
+    std::vector<uint8_t>& buffer,
+    uint64_t timeout_msec)
+{
+    uint64_t time_count = timeout_msec * 10;
+
+    while (true)
+    {
+        {
+            std::lock_guard<std::mutex> lock(mBufMutex);
+
+            if (mNewFrame && mLastFrame.data != nullptr)
+            {
+                size_t frame_size =
+                    static_cast<size_t>(mLastFrame.width) *
+                    mLastFrame.height *
+                    mLastFrame.channels;
+
+                buffer.resize(frame_size);
+
+                memcpy(
+                    buffer.data(),
+                    mLastFrame.data,
+                    frame_size
+                );
+
+                frame = mLastFrame;
+                frame.data = buffer.data();
+
+                mNewFrame = false;
+
+                return true;
+            }
+        }
+
+        if (time_count == 0)
+            return false;
+
+        time_count--;
+        usleep(100);
+    }
 }
 
 int VideoCapture::ll_VendorControl(uint8_t *buf, int len, int readMode, bool safe, bool force)

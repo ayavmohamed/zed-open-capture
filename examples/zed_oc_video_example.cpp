@@ -1,34 +1,10 @@
-////////////////////////////////////////////////////////////////////////////
-////
-//// Copyright (c) 2021, STEREOLABS.
-////
-//// All rights reserved.
-////
-//// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-//// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-//// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-//// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-//// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-//// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-//// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-//// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-//// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-//// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-//// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-////
-/////////////////////////////////////////////////////////////////////////////
-
-//// ----> Includes
 #include "videocapture.hpp"
 #include "ocv_display.hpp"
-
 #include <iostream>
 #include <iomanip>
-
 #include <opencv2/opencv.hpp>
-// <---- Includes
 
-// #define TEST_FPS 1
+
 
 // The main function
 int main(int argc, char *argv[])
@@ -59,7 +35,7 @@ int main(int argc, char *argv[])
 
 #ifdef TEST_FPS
     // Timestamp to check FPS
-    double lastTime = static_cast<double>(getSteadyTimestamp())/1e9;
+    dou؛ble lastTime = static_cast<double>(getSteadyTimestamp())/1e9;
     // Frame timestamp to check FPS
     uint64_t lastFrameTs = 0;
 #endif
@@ -73,6 +49,8 @@ int main(int argc, char *argv[])
         // ----> If the frame is valid we can display it
         if(frame.data!=nullptr)
         {
+        std::cout << "Width: " << frame.width
+                  << " Height: " << frame.height << std::endl;
 #ifdef TEST_FPS
             if(lastFrameTs!=0)
             {
@@ -92,10 +70,26 @@ int main(int argc, char *argv[])
 #endif
 
             // ----> Conversion from YUV 4:2:2 to BGR for visualization
-            cv::Mat frameYUV = cv::Mat( frame.height, frame.width, CV_8UC2, frame.data );
+            // Conversion from YUV 4:2:2 to BGR
+            cv::Mat frameYUV = cv::Mat(frame.height, frame.width, CV_8UC2, frame.data);
             cv::Mat frameBGR;
-            cv::cvtColor(frameYUV,frameBGR,cv::COLOR_YUV2BGR_YUYV);
-            // <---- Conversion from YUV 4:2:2 to BGR for visualization
+            cv::cvtColor(frameYUV, frameBGR, cv::COLOR_YUV2BGR_YUYV);
+
+            // Split Left and Right images
+            int halfWidth = frameBGR.cols / 2;
+
+            cv::Mat leftImage = frameBGR(
+                cv::Rect(0, 0, halfWidth, frameBGR.rows)
+            );
+
+            cv::Mat rightImage = frameBGR(
+                cv::Rect(halfWidth, 0, halfWidth, frameBGR.rows)
+            );
+
+            // Display Left and Right
+            cv::imshow("Left Image", leftImage);
+            cv::imshow("Right Image", rightImage);
+                        // <---- Conversion from YUV 4:2:2 to BGR for visualization
 
             // Show frame
             sl_oc::tools::showImage( "Stream RGB", frameBGR, params.res  );

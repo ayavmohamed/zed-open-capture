@@ -1,24 +1,4 @@
-﻿///////////////////////////////////////////////////////////////////////////
-//
-// Copyright (c) 2021, STEREOLABS.
-//
-// All rights reserved.
-//
-// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-//
-///////////////////////////////////////////////////////////////////////////
-
-#ifndef VIDEOCAPTURE_HPP
+﻿#ifndef VIDEOCAPTURE_HPP
 #define VIDEOCAPTURE_HPP
 
 #include "defines.hpp"
@@ -26,6 +6,7 @@
 #include <mutex>
 #include <fstream>      // std::ofstream
 #include <iomanip>
+#include <vector>
 
 #define LOG_SEP ","
 
@@ -98,6 +79,12 @@ public:
      * Images must then be converted to RGB for proper display and will not be rectified.
      */
     const Frame& getLastFrame(uint64_t timeout_msec=100);
+
+    bool getLastFrameCopy(
+    Frame& frame,
+    std::vector<uint8_t>& buffer,
+    uint64_t timeout_msec = 100
+    );
 
     /*!
      * \brief Get the size of the camera frame
@@ -535,7 +522,7 @@ private:
 
 #ifdef SENSORS_MOD_AVAILABLE
     bool mSyncEnabled=false;            //!< Indicates if a  SensorCapture object is synchronized
-    sensors::SensorCapture* mSensPtr;   //!< Pointer to the synchronized  SensorCapture object
+    sensors::SensorCapture* mSensPtr = nullptr;   //!< Pointer to the synchronized  SensorCapture object
 
     bool mSensReadyToSync=false;        //!< Indicates if the MCU received a HW sync signal
 #endif
